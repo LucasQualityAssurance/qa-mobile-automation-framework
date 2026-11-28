@@ -20,6 +20,7 @@ conclusão, exclusão, busca, ordenação e tarefas atrasadas.
 - [Opções de execução](#opções-de-execução)
 - [Rodando pelo IntelliJ IDEA](#rodando-pelo-intellij-idea)
 - [Relatório Allure](#relatório-allure)
+- [Logs da execução](#logs-da-execução)
 - [Estado do aplicativo entre os testes](#estado-do-aplicativo-entre-os-testes)
 - [Boas práticas adotadas](#boas-práticas-adotadas)
 - [Como criar um novo teste](#como-criar-um-novo-teste)
@@ -39,7 +40,7 @@ conclusão, exclusão, busca, ordenação e tarefas atrasadas.
 | Allure (Java) | 3.1.1 | Registro dos passos, anexos e resultado de cada teste |
 | Allure Report | 2.30.0 | Relatório HTML com gráficos, ambiente da execução, passos e screenshots |
 | Datafaker | 2.7.0 | Geração de dados aleatórios |
-| Logback | 1.6.8 | Log da execução no terminal |
+| Logback | 1.6.8 | Log da execução no terminal, nos anexos do Allure e em arquivo |
 | Maven | 3.9+ | Build, dependências e execução pela linha de comando |
 | Appium Server + UiAutomator2 | 3+ | Servidor que controla o aparelho Android |
 
@@ -71,8 +72,9 @@ qa-mobile-automation-framework/
         └── test
             ├── java
             │   ├── base/TesteBase.java           # Prepara a tela inicial e registra as etapas
-            │   ├── base/ExtensaoAppium.java      # Abre/fecha a sessão e anexa evidências
-            │   ├── base/Evidencias.java          # Screenshot e hierarquia da tela no Allure
+            │   ├── base/ExtensaoAppium.java      # Sessão, início/resultado de cada teste e evidências
+            │   ├── base/Evidencias.java          # Screenshot, hierarquia da tela e logs no Allure
+            │   ├── base/CapturaLog.java          # Guarda os logs de cada etapa e teste para o Allure
             │   ├── base/AllureAmbiente.java      # Ambiente da execução na visão geral do Allure
             │   └── testes/                       # Classes de teste
             └── resources
@@ -80,16 +82,27 @@ qa-mobile-automation-framework/
                 ├── config.local.properties.exemplo  # Modelo dos dados do seu aparelho
                 ├── allure.properties
                 ├── junit-platform.properties
-                └── logback-test.xml
+                └── logback-test.xml              # Terminal (INFO), Allure e arquivo (DEBUG)
+```
+
+Gerados na execução, dentro de `target/`:
+
+```
+target/
+├── allure-results/                  # Resultados e anexos lidos pelo Allure
+└── logs/execucao_<data-hora>.log    # Log completo de cada execução
 ```
 
 Como as peças se encaixam:
 
 - **`TesteBase`**: toda classe de teste herda dele. Antes de cada teste, garante o app em primeiro
   plano e volta para a lista "Minhas tarefas", sem reiniciar o aplicativo. O método `etapa(...)`
-  registra cada passo no terminal e no Allure, com screenshot.
-- **`ExtensaoAppium`**: abre uma única sessão Appium para toda a execução, encerra no final e anexa
-  screenshot e hierarquia da tela quando um teste falha.
+  registra cada passo no terminal e no Allure, com screenshot e o "Log da etapa".
+- **`ExtensaoAppium`**: abre uma única sessão Appium para toda a execução e a encerra no final.
+  Registra o início e o resultado (com a duração) de cada teste, anexa o "Log completo do teste"
+  e, quando um teste falha, o screenshot e a hierarquia da tela.
+- **`CapturaLog`**: appender do Logback que guarda em memória as linhas de cada etapa e de cada
+  teste, para que sejam anexadas ao Allure.
 - **Page objects (`pages/`)**: cada tela tem uma classe com seus localizadores e ações
   (`tocarEmNovaTarefa()`, `definirPrioridade()`, `salvar()`...). Os testes só conversam com elas.
 - **`BasePage`**: concentra as interações comuns (clicar, digitar, rolar, esperar), sempre com
@@ -179,12 +192,18 @@ appium --address 127.0.0.1 --port 4723
 mvn clean test
 ```
 
-Durante a execução, cada etapa aparece no terminal:
+Durante a execução, o terminal mostra o início de cada teste, suas etapas, as ações nas telas e
+o resultado com a duração:
 
 ```
+INFO  [TESTE] ======================================================================
+INFO  [TESTE] INÍCIO: Cadastro de tarefa > Cadastrar tarefa completa com vencimento, prioridade, lista e subtarefa
 INFO  [ETAPA] 1. Validar a tela inicial "Minhas tarefas"
 INFO  [ETAPA] 2. Criar a lista "Projetos de TI" pelo menu lateral
-INFO  [ETAPA] 3. Abrir o formulário de nova tarefa
+INFO  [MenuLateral] Tocar: AppiumBy.accessibilityId: Criar nova lista
+...
+INFO  [ETAPA] 14. Excluir a tarefa criada (limpeza da massa)
+INFO  [TESTE] RESULTADO: PASSOU em 101,3 s
 ...
 [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
@@ -247,11 +266,44 @@ O relatório mostra:
 - a visão geral da execução, com os gráficos de resultado, severidade e duração e o ambiente
   (aparelho, versão do Android, aplicativo e servidor Appium);
 - os testes agrupados por suíte e por funcionalidade, além da linha do tempo da execução;
-- cada fluxo com suas etapas numeradas, em ordem;
-- o screenshot da tela ao final de cada etapa;
+- cada fluxo com suas etapas numeradas, em ordem, e as ações dos Page Objects dentro de cada etapa;
+- dentro de cada etapa (abra a etapa para ver):
+  - o screenshot da tela ao final da etapa;
+  - **Log da etapa**: tudo o que aconteceu nela (toques, textos digitados, esperas, localizadores
+    e duração). É anexado também quando a etapa falha, com a mensagem de erro;
+- no corpo do teste:
+  - **Log completo do teste**: a preparação da tela inicial, todas as etapas e o resultado;
+  - o screenshot da tela ao final do teste;
 - em caso de falha, o screenshot e a hierarquia da tela (XML) no momento do erro, inclusive
   quando a falha acontece na preparação (`@BeforeEach`) ou na finalização (`@AfterEach`) do teste;
 - a descrição do fluxo, a funcionalidade (`@Feature`) e a severidade de cada teste.
+
+## Logs da execução
+
+Cada linha de log vai para três lugares, configurados no `src/test/resources/logback-test.xml`:
+
+| Destino | Nível | O que mostra |
+|---|---|---|
+| Terminal | INFO | Início e resultado de cada teste, etapas e ações nas telas (tocar, digitar, rolar) |
+| Allure | DEBUG | O mesmo, mais as esperas, consultas e localizadores usados, em "Log da etapa" e "Log completo do teste" |
+| Arquivo | DEBUG | Tudo, em `target/logs/execucao_<data-hora>.log`, um arquivo por execução |
+
+Os arquivos de log se acumulam a cada `mvn test` e são apagados com `mvn clean`.
+
+Exemplo real de "Log da etapa":
+
+```
+12:00:01.317 INFO  [ETAPA] 9. Salvar a tarefa
+12:00:01.619 INFO  [TelaEdicaoTarefa] Fechar o teclado virtual
+12:00:02.328 INFO  [TelaEdicaoTarefa] Tocar: AppiumBy.id: save_task
+12:00:02.330 DEBUG [TelaEdicaoTarefa] Aguardando ficar clicável: AppiumBy.id: save_task
+12:00:04.683 DEBUG [TelaListaTarefas] Aguardando ficar visível: AppiumBy.id: org.tasks:id/fab
+12:00:05.678 DEBUG [TelaListaTarefas] Texto lido de xpath: //*[@resource-id='org.tasks:id/toolbar']//android.widget.TextView: "Minhas tarefas"
+12:00:07.111 DEBUG [ETAPA] Etapa concluída em 5792 ms
+```
+
+Quando uma espera estoura o tempo, o log registra em WARN qual localizador falhou, e a etapa
+termina com `ERROR [ETAPA] Etapa FALHOU após ... ms: <mensagem>`.
 
 ## Estado do aplicativo entre os testes
 
@@ -266,16 +318,21 @@ O relatório mostra:
 
 - **Page Object Model**: localizadores e ações ficam nas telas; os testes descrevem o comportamento.
 - **Esperas explícitas**: nenhuma sincronização com pausas fixas; o Appium aguarda o elemento ficar
-  visível, clicável ou desaparecer.
+  visível, clicável, desaparecer ou parar de se mover (fim de animações e rolagens).
+- **Toques confirmados**: em telas que podem ignorar o primeiro toque enquanto carregam (boas-vindas
+  e nova lista), o código confirma que a tela seguinte apareceu e toca de novo uma única vez.
 - **Localizadores estáveis**: preferência por `resource-id` e `testTag` do Compose; textos e XPath
   apenas onde o app não expõe identificadores.
 - **Uma sessão por execução**: menos tempo de inicialização e o app sempre aberto.
 - **Dados sensíveis fora do repositório**: os dados do aparelho ficam no `config.local.properties`.
-- **Rastreabilidade**: cada etapa aparece no terminal e no relatório, com evidência visual.
+- **Rastreabilidade**: cada etapa aparece no terminal e no relatório, com evidência visual e log.
+- **Código comentado**: cada teste tem um guia "Como ler este teste", cada tela explica quando
+  aparece, o que tem e como usá-la, e a `BasePage` traz um modelo para criar uma tela nova.
 
 ## Como criar um novo teste
 
-1. **Crie ou reaproveite os page objects** em `src/main/java/pages`, herdando de `BasePage`.
+1. **Crie ou reaproveite os page objects** em `src/main/java/pages`, herdando de `BasePage`
+   (o Javadoc da `BasePage` tem um modelo de tela pronto para copiar).
 2. **Crie a classe de teste** em `src/test/java/testes`, herdando de `TesteBase`, com `@Test`,
    `@DisplayName`, `@Feature` e `@Description`.
 3. **Escreva o fluxo em etapas**: `etapa("1. Descrição", () -> { ação; validação; });`.
@@ -301,6 +358,7 @@ Comportamentos da versão 15.14 do Tasks.org que influenciam a automação:
 | `Neither ANDROID_HOME nor ANDROID_SDK_ROOT environment variable was exported` | Variável não configurada no terminal do Appium | Configure o `ANDROID_HOME` e reinicie o terminal e o Appium |
 | `Connection refused` em `127.0.0.1:4723` | Servidor Appium não está rodando | Inicie com `appium --address 127.0.0.1 --port 4723` |
 | `Could not find a connected Android device` | Aparelho desconectado ou sem autorização de depuração | Confira com `adb devices` e aceite a autorização no aparelho |
+| `TimeoutException: Expected condition failed: waiting for ...` | Elemento não apareceu (ou não sumiu) no tempo de espera | Abra a etapa que falhou no Allure: o "Log da etapa" mostra o localizador que estourou o tempo e o anexo de hierarquia mostra o que estava na tela |
 | Teste parado na tela de bloqueio | Tela bloqueou durante a execução | Desbloqueie e ative **Permanecer ativo** ou aumente o tempo de tela |
 | Elemento não encontrado por texto | Aparelho em outro idioma | Deixe o aparelho em Português (Brasil) |
 | Mais de um aparelho conectado | O Appium não sabe qual usar | Informe o `dispositivo.udid` no `config.local.properties` ou via `-D` |
