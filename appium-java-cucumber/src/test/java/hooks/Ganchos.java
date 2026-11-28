@@ -1,5 +1,6 @@
 package hooks;
 
+import config.Configuracao;
 import driver.GerenciadorDriver;
 import io.cucumber.java.After;
 import io.cucumber.java.AfterAll;
@@ -12,6 +13,13 @@ import pages.NavegacaoApp;
 import pages.TelaListaTarefas;
 import support.AllureAmbiente;
 import support.ContextoCenario;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 
 /**
  * Hooks do Cucumber: o que acontece antes e depois da execução, de cada cenário e de cada passo.
@@ -34,6 +42,7 @@ public class Ganchos {
     private static final String GRUPO_CONCLUIDAS = "Concluída";
     /** Proteção contra laço infinito ao excluir tarefas repetidas deixadas por execuções anteriores. */
     private static final int LIMITE_EXCLUSOES_POR_TITULO = 3;
+    private static final Duration TEMPO_VERIFICACAO_APPIUM = Duration.ofSeconds(5);
 
     private final ContextoCenario contexto;
 
@@ -47,8 +56,41 @@ public class Ganchos {
         if (Boolean.getBoolean("cucumber.execution.dry-run")) {
             return;
         }
+        verificarServidorAppium();
         GerenciadorDriver.iniciarSessao();
         AllureAmbiente.registrar(GerenciadorDriver.obterDriver());
+    }
+
+    /**
+     * Consulta o {@code /status} do Appium antes de abrir a sessão. Sem o servidor no ar, o
+     * Selenium falharia com um genérico "Could not start a new session" e o IntelliJ mostraria
+     * todos os cenários como ignorados; aqui a falha já diz o que fazer.
+     */
+    private static void verificarServidorAppium() {
+        String url = Configuracao.urlAppium().toString().replaceAll("/+$", "");
+        URI status = URI.create(url + "/status");
+        HttpRequest requisicao = HttpRequest.newBuilder(status)
+                .timeout(TEMPO_VERIFICACAO_APPIUM)
+                .GET()
+                .build();
+        try (HttpClient cliente = HttpClient.newBuilder().connectTimeout(TEMPO_VERIFICACAO_APPIUM).build()) {
+            HttpResponse<Void> resposta = cliente.send(requisicao, HttpResponse.BodyHandlers.discarding());
+            if (resposta.statusCode() != 200) {
+                throw new IllegalStateException(String.format(
+                        "O servidor Appium em %s respondeu HTTP %d no /status. Confira se a appium.url"
+                                + " (incluindo o caminho base, ex.: /wd/hub) está correta.",
+                        url, resposta.statusCode()));
+            }
+            LOG.info("Servidor Appium disponível em {}", url);
+        } catch (IOException e) {
+            throw new IllegalStateException(String.format(
+                    "O servidor Appium não está rodando em %s. Inicie-o com o comando \"appium\" em um"
+                            + " terminal (ou ajuste a appium.url no config.properties) e execute os testes"
+                            + " novamente.", url), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Verificação do servidor Appium interrompida", e);
+        }
     }
 
     @AfterAll
