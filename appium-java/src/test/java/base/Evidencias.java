@@ -47,4 +47,19 @@ public final class Evidencias {
             LOG.warn("Não foi possível capturar a hierarquia da tela: {}", e.getMessage());
         }
     }
+
+    /**
+     * Anexa linhas de log como texto (abre direto no navegador ao clicar no anexo do Allure).
+     * <p>
+     * Usa o {@code addAttachment} do ciclo de vida do Allure para que o anexo entre na etapa ou
+     * no teste que está aberto no momento, sem criar um passo extra só para segurá-lo.
+     * Log vazio não é anexado.
+     */
+    public static void anexarLog(String nome, String conteudo) {
+        if (conteudo == null || conteudo.isBlank()) {
+            return;
+        }
+        Allure.getLifecycle().addAttachment(nome, "text/plain",
+                new ByteArrayInputStream(conteudo.getBytes(StandardCharsets.UTF_8)), AttachmentOptions.withFileExtension(".log"));
+    }
 }

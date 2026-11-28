@@ -19,7 +19,9 @@ import pages.TelaListaTarefas;
  *   <li>a sessão Appium já aberta (pela {@link ExtensaoAppium});</li>
  *   <li>a variável {@link #lista}, já posicionada na tela "Minhas tarefas";</li>
  *   <li>o método {@link #etapa(String, Runnable)}, para registrar cada passo do fluxo;</li>
- *   <li>screenshot ao final do teste e, se ele falhar, screenshot e XML da tela no relatório.</li>
+ *   <li>screenshot ao final do teste e, se ele falhar, screenshot e XML da tela no relatório;</li>
+ *   <li>logs da execução no terminal, no arquivo {@code target/logs/execucao_<data-hora>.log} e
+ *       no Allure ("Log da etapa" em cada etapa e "Log completo do teste" no teste).</li>
  * </ul>
  * Exemplo:
  * <pre>{@code
@@ -53,14 +55,37 @@ public abstract class TesteBase {
     }
 
     /**
-     * Executa uma etapa do fluxo: registra a descrição no log da execução e como
-     * passo no relatório Allure, com o screenshot da tela ao final da etapa.
+     * Executa uma etapa do fluxo e a registra em três lugares:
+     * <ul>
+     *   <li><b>terminal</b>: a descrição como {@code [ETAPA]} e, em caso de falha, o erro;</li>
+     *   <li><b>relatório Allure</b>: um passo com a descrição, contendo o screenshot da tela ao
+     *       final da etapa e o "Log da etapa" (todas as ações e esperas feitas dentro dela);</li>
+     *   <li><b>arquivo de log</b> da execução, em {@code target/logs}.</li>
+     * </ul>
+     * Se algo dentro da etapa falhar, o log dela é anexado mesmo assim e o erro segue adiante,
+     * encerrando o teste: as etapas seguintes não são executadas.
+     *
+     * @param descricao texto que aparece no terminal e no relatório. Comece pelo número da etapa
+     *                  ("1. ...", "2. ...") para facilitar a leitura.
+     * @param acao      o que a etapa faz: ações nas telas seguidas das validações ({@code assertThat}).
      */
     protected void etapa(String descricao, Runnable acao) {
+        // Zera o log da etapa antes da primeira linha, para que ele comece pela descrição.
+        CapturaLog.iniciarEtapa();
         LOG.info(descricao);
+        long inicio = System.nanoTime();
         Allure.step(descricao, () -> {
-            acao.run();
-            Evidencias.anexarScreenshot(descricao);
+            try {
+                acao.run();
+                Evidencias.anexarScreenshot(descricao);
+                LOG.debug("Etapa concluída em {} ms", (System.nanoTime() - inicio) / 1_000_000);
+            } catch (RuntimeException | AssertionError erro) {
+                LOG.error("Etapa FALHOU após {} ms: {}", (System.nanoTime() - inicio) / 1_000_000, erro.getMessage());
+                throw erro;
+            } finally {
+                // Anexado dentro do passo do Allure, tanto quando a etapa passa quanto quando falha.
+                Evidencias.anexarLog("Log da etapa", CapturaLog.coletarEtapa());
+            }
         });
     }
 }

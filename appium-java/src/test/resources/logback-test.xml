@@ -1,7 +1,43 @@
 <configuration>
+    <!--
+        Logs da execução. Cada linha vai para três destinos:
+
+        1. Terminal (CONSOLE): só INFO ou acima. Mostra o início e o resultado de cada teste,
+           as etapas e cada ação nas telas (tocar, digitar, rolar).
+        2. Relatório Allure (ALLURE): inclui o DEBUG (esperas, localizadores, durações).
+           Fica anexado em cada etapa ("Log da etapa") e em cada teste ("Log completo do teste").
+        3. Arquivo (ARQUIVO): também com DEBUG, um arquivo por execução em target/logs,
+           nomeado com a data e a hora de início. Útil para comparar execuções ou enviar a alguém.
+
+        Formato de cada linha: hora, nível, [origem] mensagem. A origem é o nome da tela
+        ([TelaListaTarefas], [MenuLateral]...) ou do registro ([TESTE], [ETAPA]).
+    -->
+
+    <!-- Data e hora de início da execução, usadas no nome do arquivo de log -->
+    <timestamp key="inicioExecucao" datePattern="yyyy-MM-dd_HH-mm-ss"/>
+
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>INFO</level>
+        </filter>
         <encoder>
             <pattern>%d{HH:mm:ss.SSS} %-5level [%logger{0}] %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <appender name="ALLURE" class="base.CapturaLog">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level [%logger{0}] %msg%n%ex</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <appender name="ARQUIVO" class="ch.qos.logback.core.FileAppender">
+        <file>target/logs/execucao_${inicioExecucao}.log</file>
+        <append>false</append>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%logger{0}] %msg%n%ex</pattern>
+            <charset>UTF-8</charset>
         </encoder>
     </appender>
 
@@ -10,7 +46,10 @@
     <logger name="io.appium" level="WARN"/>
     <logger name="io.qameta.allure" level="WARN"/>
 
-    <root level="INFO">
+    <!-- DEBUG do projeto vai para o Allure e o arquivo; o terminal filtra a partir de INFO -->
+    <root level="DEBUG">
         <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ALLURE"/>
+        <appender-ref ref="ARQUIVO"/>
     </root>
 </configuration>

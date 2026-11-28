@@ -30,6 +30,8 @@ public class NavegacaoApp extends BasePage {
     /** Número máximo de passos antes de desistir, para nunca entrar em laço infinito. */
     private static final int LIMITE_TENTATIVAS = 6;
 
+    // Um elemento característico de cada situação possível, usado para descobrir onde o app está.
+    // São cópias dos localizadores das telas correspondentes (TelaBoasVindas, TelaListaTarefas...).
     private static final By CONTINUAR_SEM_SINCRONIZAR = AppiumBy.id("continue_without_sync");
     private static final By BOTAO_NOVA_TAREFA = AppiumBy.id("org.tasks:id/fab");
     private static final By CAMPO_BUSCA = AppiumBy.id("org.tasks:id/search_src_text");
@@ -38,9 +40,14 @@ public class NavegacaoApp extends BasePage {
     private static final By TITULO_TELA = By.xpath(
             "//*[@resource-id='org.tasks:id/toolbar']//android.widget.TextView");
 
+    /**
+     * Repete "identificar a tela e dar um passo" até chegar a "Minhas tarefas" (ver a ordem na
+     * descrição da classe). Falha com {@link IllegalStateException} após {@code LIMITE_TENTATIVAS}.
+     */
     @Step("Ir para a lista \"Minhas tarefas\"")
     public TelaListaTarefas irParaMinhasTarefas() {
         for (int tentativa = 0; tentativa < LIMITE_TENTATIVAS; tentativa++) {
+            log.debug("Voltando para \"Minhas tarefas\": tentativa {} de {}", tentativa + 1, LIMITE_TENTATIVAS);
             if (estaVisivel(CONTINUAR_SEM_SINCRONIZAR, VERIFICACAO_RAPIDA)) {
                 return new TelaBoasVindas().continuarSemSincronizar();
             }
