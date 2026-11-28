@@ -33,9 +33,33 @@ import java.util.function.BooleanSupplier;
  * </ul>
  * Ao criar uma nova tela, estenda esta classe e use apenas os métodos {@code protected} abaixo.
  * <p>
+ * <b>Exemplo de uma tela nova</b>, no mesmo formato das existentes:
+ * <pre>{@code
+ * public class TelaConfiguracoes extends BasePage {
+ *
+ *     // 1. Localizadores: privados e no topo da classe
+ *     private static final By TITULO = porTexto("Configurações");
+ *     private static final By OPCAO_TEMA = porTexto("Tema");
+ *
+ *     // 2. Espera o elemento que prova que a tela abriu
+ *     public TelaConfiguracoes aguardarCarregamento() {
+ *         esperarVisivel(TITULO);
+ *         return this;
+ *     }
+ *
+ *     // 3. Ações: @Step faz a ação aparecer como passo no Allure;
+ *     //    o retorno é a tela em que o app fica depois da ação
+ *     @Step("Abrir a opção Tema")
+ *     public TelaConfiguracoes abrirTema() {
+ *         clicar(OPCAO_TEMA);
+ *         return this;
+ *     }
+ * }
+ * }</pre>
  * <b>Logs:</b> toda ação (tocar, digitar, voltar, rolar) é registrada em INFO com o nome da tela,
- * e toda espera em DEBUG com o localizador. O INFO aparece no terminal e no Allure; o DEBUG só no
- * Allure ("Log da etapa"). Quando uma espera estoura o tempo, o localizador é registrado em WARN.
+ * e toda espera em DEBUG com o localizador. O INFO aparece no terminal, no Allure e no arquivo
+ * {@code target/logs}; o DEBUG só no Allure ("Log da etapa") e no arquivo. Quando uma espera
+ * estoura o tempo, o localizador é registrado em WARN.
  */
 public abstract class BasePage {
 

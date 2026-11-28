@@ -17,6 +17,12 @@ import org.openqa.selenium.WebElement;
  * </ul>
  * <b>Para onde vai:</b> fecha com "voltar" e devolve a {@link TelaListaTarefas} já reorganizada.
  * As escolhas ficam gravadas no app e continuam valendo nos testes seguintes.
+ * <p>
+ * <b>Como usar nos testes:</b>
+ * <pre>{@code
+ * lista.abrirOrdenacao().ordenarPor(PainelOrdenacao.ORDEM_POR_TITULO);    // já fecha o painel
+ * lista.abrirOrdenacao().definirMostrarConcluidas(false).fechar();       // aqui é preciso fechar
+ * }</pre>
  */
 public class PainelOrdenacao extends BasePage {
 
@@ -24,11 +30,13 @@ public class PainelOrdenacao extends BasePage {
     public static final String ORDEM_POR_TITULO = "Por título";
     public static final String ORDEM_POR_PRIORIDADE = "Por prioridade";
 
+    /** Item "Listagem", que abre as opções de ordem. Também indica que o painel está aberto. */
     private static final By OPCAO_LISTAGEM = porTexto("Listagem");
     /** O interruptor não tem id: é o elemento ao lado do texto "Mostrar tarefas concluídas". */
     private static final By INTERRUPTOR_MOSTRAR_CONCLUIDAS = By.xpath(
             "//android.widget.TextView[@text='Mostrar tarefas concluídas']/following-sibling::android.view.View");
 
+    /** Espera o item "Listagem" aparecer, sinal de que o painel abriu. */
     public PainelOrdenacao aguardarAbertura() {
         esperarVisivel(OPCAO_LISTAGEM);
         return this;

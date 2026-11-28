@@ -27,10 +27,18 @@ import org.openqa.selenium.By;
  * </ul>
  * <b>Para onde vai:</b> {@link TelaListaTarefas} filtrada pelo item escolhido, ou
  * {@link TelaNovaLista} ao criar uma lista.
+ * <p>
+ * <b>Como usar nos testes:</b> abra pela lista de tarefas e escolha um item pelo nome exibido:
+ * <pre>{@code
+ * lista = lista.abrirMenuLateral().selecionar("Hoje");         // filtro
+ * lista.abrirMenuLateral().criarLista("Projetos de TI");       // nova lista local
+ * }</pre>
  */
 public class MenuLateral extends BasePage {
 
+    /** O painel do menu inteiro (testTag do Compose). Só existe na tela enquanto o menu está aberto. */
     private static final By MENU = AppiumBy.id("navigation_drawer");
+    /** Ícone "+" ao lado do título "Listas locais"; só tem descrição de acessibilidade. */
     private static final By CRIAR_NOVA_LISTA = porDescricao("Criar nova lista");
     /** Primeiro item do menu, usado para saber quando a animação de abertura terminou. */
     private static final By PRIMEIRO_ITEM = itemDoMenu("Minhas tarefas");
@@ -48,6 +56,7 @@ public class MenuLateral extends BasePage {
         return this;
     }
 
+    /** {@code true} enquanto o menu está na tela. */
     public boolean estaAberto() {
         return estaVisivel(MENU);
     }

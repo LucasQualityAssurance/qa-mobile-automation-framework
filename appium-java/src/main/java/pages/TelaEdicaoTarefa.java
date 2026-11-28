@@ -31,9 +31,22 @@ import java.util.List;
  *       os métodos chamam {@code esconderTeclado()} antes de tocar em outro campo.</li>
  * </ul>
  * <b>Para onde vai:</b> volta para a {@link TelaListaTarefas} ao salvar, descartar ou excluir.
+ * <p>
+ * <b>Como usar nos testes:</b> abra a tela a partir da lista e encadeie o preenchimento. Os métodos
+ * de preenchimento devolvem esta mesma tela; {@code salvar()} e {@code excluir()} devolvem a lista:
+ * <pre>{@code
+ * lista = lista.tocarEmNovaTarefa()
+ *         .informarTitulo("Revisar contrato")
+ *         .definirVencimentoHoje()
+ *         .definirPrioridade(Prioridade.ALTA)
+ *         .salvar();
+ * }</pre>
  */
 public class TelaEdicaoTarefa extends BasePage {
 
+    // ---------- Localizadores (como cada elemento da tela é encontrado) ----------
+
+    /** Campo do título da tarefa. Também serve para confirmar que o formulário abriu. */
     private static final By CAMPO_TITULO = AppiumBy.id("org.tasks:id/task_title");
     /** Botão de salvar (testTag do Compose, por isso sem o prefixo org.tasks:id/). */
     private static final By BOTAO_SALVAR = AppiumBy.id("save_task");
@@ -44,13 +57,16 @@ public class TelaEdicaoTarefa extends BasePage {
     /** Linha da lista: a linha clicável que contém o ícone de lista ({@code content-desc='list'}). */
     private static final By SELETOR_LISTA = By.xpath(
             "//android.view.View[@clickable='true'][android.view.View[@content-desc='list']]");
+    /** Texto clicável no fim do formulário que cria um novo campo de subtarefa. */
     private static final By ADICIONAR_SUBTAREFA = porTexto("Adicionar sub-tarefa");
     /** Campo novo, ainda vazio, criado ao tocar em "Adicionar sub-tarefa". */
     private static final By CAMPO_SUBTAREFA_VAZIO = AppiumBy.androidUIAutomator(
             "new UiSelector().className(\"android.widget.EditText\").text(\"\")");
+    /** Ícone de lixeira no topo da tela (só ícone, por isso buscado pela descrição de acessibilidade). */
     private static final By BOTAO_EXCLUIR = porDescricao("Excluir tarefa");
     /** Diálogo exibido ao voltar com alterações não salvas. */
     private static final By DIALOGO_DESCARTE = porTexto("Você tem certeza que deseja descartar suas mudanças?");
+    /** Botões do diálogo de descarte. */
     private static final By BOTAO_DESCARTAR = porTexto("Descartar");
     private static final By BOTAO_CONTINUAR_EDITANDO = porTexto("Continuar editando");
     /** Confirmação do diálogo de exclusão. */
@@ -64,10 +80,12 @@ public class TelaEdicaoTarefa extends BasePage {
 
     // ---------- Consultas (usadas nas validações dos testes) ----------
 
+    /** {@code true} quando o formulário está na tela. Não falha: devolve {@code false} se não estiver. */
     public boolean estaAberta() {
         return estaVisivel(CAMPO_TITULO);
     }
 
+    /** Texto atual do campo de título, incluindo alterações ainda não salvas. */
     public String obterTitulo() {
         return obterTexto(CAMPO_TITULO);
     }
@@ -89,6 +107,7 @@ public class TelaEdicaoTarefa extends BasePage {
         throw new IllegalStateException("Nenhuma prioridade selecionada na tela de edição.");
     }
 
+    /** {@code true} quando o diálogo "descartar suas mudanças?" está aberto. */
     public boolean exibeDialogoDescarte() {
         return estaVisivel(DIALOGO_DESCARTE);
     }
@@ -120,9 +139,14 @@ public class TelaEdicaoTarefa extends BasePage {
         return this;
     }
 
+    /**
+     * Toca no botão da prioridade. Os botões não têm texto nem id, então o botão certo é escolhido
+     * pela posição (ver {@link Prioridade}).
+     */
     @Step("Definir a prioridade {prioridade}")
     public TelaEdicaoTarefa definirPrioridade(Prioridade prioridade) {
         esconderTeclado();
+        // Espera os botões aparecerem antes de buscá-los todos de uma vez
         esperarVisivel(BOTOES_PRIORIDADE);
         log.info("Tocar no botão da prioridade {} (posição {})", prioridade, prioridade.posicao());
         buscarTodos(BOTOES_PRIORIDADE).get(prioridade.posicao()).click();

@@ -7,6 +7,12 @@ package pages;
  * Os botões de prioridade não têm id nem texto próprios; a única forma estável de distingui-los
  * é a posição. Por isso cada valor guarda o índice do seu botão. Na lista de tarefas, a prioridade
  * aparece como a cor do círculo de conclusão.
+ * <p>
+ * <b>Como usar nos testes:</b>
+ * <pre>{@code
+ * edicao.definirPrioridade(Prioridade.ALTA);
+ * assertThat(edicao.obterPrioridadeSelecionada()).isEqualTo(Prioridade.ALTA);
+ * }</pre>
  */
 public enum Prioridade {
 
@@ -22,6 +28,7 @@ public enum Prioridade {
         this.posicao = posicao;
     }
 
+    /** Índice do botão desta prioridade na tela de edição (0 = nenhuma ... 3 = alta). */
     public int posicao() {
         return posicao;
     }

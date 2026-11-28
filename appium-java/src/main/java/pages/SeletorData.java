@@ -21,6 +21,12 @@ import java.util.Locale;
  * <p>
  * Os textos do calendário dependem do idioma do aparelho. Esta classe assume o aparelho em
  * português do Brasil.
+ * <p>
+ * <b>Como usar nos testes:</b> normalmente não é usada direto. A {@link TelaEdicaoTarefa} abre
+ * este painel nos atalhos {@code definirVencimentoHoje()} e {@code definirVencimento(data)}:
+ * <pre>{@code
+ * edicao.definirVencimento(LocalDate.now().minusDays(1));   // ontem
+ * }</pre>
  */
 public class SeletorData extends BasePage {
 
@@ -30,18 +36,23 @@ public class SeletorData extends BasePage {
     /** Formato do mês exibido no topo do calendário, ex.: "novembro de 2026". */
     private static final DateTimeFormatter FORMATO_MES = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", PORTUGUES_BRASIL);
 
+    /** Atalho "Hoje" acima do calendário. */
     private static final By ATALHO_HOJE = AppiumBy.id("date_shortcut_today");
+    /** Botão "OK" que confirma a data. Também indica que o painel está aberto. */
     private static final By BOTAO_OK = AppiumBy.id("date_picker_ok");
+    /** Setas de troca de mês, ao lado do nome do mês no topo do calendário. */
     private static final By MES_ANTERIOR = porDescricao("Mudar para o mês anterior");
     private static final By PROXIMO_MES = porDescricao("Mudar para o próximo mês");
     /** Proteção contra datas muito distantes, que exigiriam toques demais no calendário. */
     private static final int LIMITE_NAVEGACAO_MESES = 24;
 
+    /** Espera o botão "OK" aparecer, sinal de que o painel abriu. */
     public SeletorData aguardarAbertura() {
         esperarVisivel(BOTAO_OK);
         return this;
     }
 
+    /** Toca no atalho "Hoje". A escolha só vale depois de {@link #confirmar()}. */
     @Step("Selecionar o atalho \"Hoje\"")
     public SeletorData selecionarHoje() {
         clicar(ATALHO_HOJE);

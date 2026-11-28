@@ -24,8 +24,21 @@ import java.util.Optional;
  * </ul>
  * <b>Para onde vai:</b> {@link TelaEdicaoTarefa} (nova tarefa ou tocar em uma tarefa),
  * {@link MenuLateral} e {@link PainelOrdenacao}. A busca acontece nesta mesma tela.
+ * <p>
+ * <b>Como usar nos testes:</b> o {@code TesteBase} já entrega esta tela pronta na variável
+ * {@code lista}. Os métodos de consulta servem para as validações; os de ação devolvem a próxima
+ * tela, o que permite encadear chamadas:
+ * <pre>{@code
+ * lista.criarTarefa("Atualizar dependências");                    // atalho: cria só com o título
+ * assertThat(lista.exibeTarefa("Atualizar dependências")).isTrue();
+ *
+ * TelaEdicaoTarefa edicao = lista.abrirTarefa("Atualizar dependências");
+ * lista = edicao.excluir();                                       // excluir() devolve esta tela
+ * }</pre>
  */
 public class TelaListaTarefas extends BasePage {
+
+    // ---------- Localizadores (como cada elemento da tela é encontrado) ----------
 
     /** Nome da lista exibido na barra superior. */
     private static final By TITULO_TELA = By.xpath(
@@ -36,7 +49,9 @@ public class TelaListaTarefas extends BasePage {
     private static final By BOTAO_MENU = AppiumBy.androidUIAutomator(
             "new UiSelector().resourceId(\"org.tasks:id/bottomAppBar\")"
                     + ".childSelector(new UiSelector().className(\"android.widget.ImageButton\"))");
+    /** Lupa da barra inferior, que abre o campo de busca. */
     private static final By BOTAO_BUSCAR = AppiumBy.id("org.tasks:id/menu_search");
+    /** Ícone de ordenação da barra inferior, que abre o {@link PainelOrdenacao}. */
     private static final By BOTAO_ORDENAR = AppiumBy.id("org.tasks:id/menu_sort");
     /** Campo de texto que aparece na barra superior quando a busca está aberta. */
     private static final By CAMPO_BUSCA = AppiumBy.id("org.tasks:id/search_src_text");
@@ -52,6 +67,10 @@ public class TelaListaTarefas extends BasePage {
     private static final By TITULOS_E_GRUPOS = By.xpath(
             "//*[@resource-id='org.tasks:id/header' or @resource-id='org.tasks:id/title']");
 
+    /**
+     * Título de uma tarefa específica. É um método, e não uma constante, porque o localizador
+     * depende do texto procurado.
+     */
     private static By tituloDaTarefa(String titulo) {
         return By.xpath("//*[@resource-id='org.tasks:id/title' and @text=" + literalXpath(titulo) + "]");
     }
@@ -85,6 +104,10 @@ public class TelaListaTarefas extends BasePage {
         return estaVisivel(MENSAGEM_LISTA_VAZIA);
     }
 
+    /**
+     * {@code true} quando a tarefa aparece na área visível da lista. Espera até o tempo curto
+     * ({@code tempo.espera.curta}) e não falha: devolve {@code false} se ela não aparecer.
+     */
     public boolean exibeTarefa(String titulo) {
         return estaVisivel(tituloDaTarefa(titulo));
     }
@@ -102,6 +125,7 @@ public class TelaListaTarefas extends BasePage {
         return buscarTodos(TITULOS_TAREFAS).stream().map(WebElement::getText).toList();
     }
 
+    /** Texto do aviso temporário do rodapé. Leia logo após a ação: o aviso some em poucos segundos. */
     public String obterMensagemSnackbar() {
         return obterTexto(MENSAGEM_SNACKBAR);
     }
@@ -167,12 +191,14 @@ public class TelaListaTarefas extends BasePage {
         return this;
     }
 
+    /** Abre o menu lateral e espera a animação de abertura terminar. */
     @Step("Abrir o menu lateral")
     public MenuLateral abrirMenuLateral() {
         clicar(BOTAO_MENU);
         return new MenuLateral().aguardarAbertura();
     }
 
+    /** Abre o painel inferior de ordenação e exibição. */
     @Step("Abrir as opções de ordenação")
     public PainelOrdenacao abrirOrdenacao() {
         clicar(BOTAO_ORDENAR);
@@ -191,6 +217,7 @@ public class TelaListaTarefas extends BasePage {
         return this;
     }
 
+    /** Fecha a busca e espera a lista completa voltar. */
     @Step("Fechar a busca")
     public TelaListaTarefas fecharBusca() {
         // Usa o botão da barra: a tecla "voltar" pode fechar o aplicativo

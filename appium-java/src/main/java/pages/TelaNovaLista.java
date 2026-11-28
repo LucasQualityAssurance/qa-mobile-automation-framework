@@ -15,13 +15,18 @@ import org.openqa.selenium.WebElement;
  * tela, o botão "Salvar", que só aparece depois de rolar.
  * <p>
  * <b>Para onde vai:</b> ao salvar, a tela fecha e o app volta para a {@link TelaListaTarefas}.
+ * <p>
+ * <b>Como usar nos testes:</b> normalmente não é usada direto. O atalho
+ * {@code lista.abrirMenuLateral().criarLista("Nome")} abre esta tela, preenche e salva.
  */
 public class TelaNovaLista extends BasePage {
 
     /** Campo de nome da lista; é o único campo de texto da tela. */
     private static final By CAMPO_NOME = AppiumBy.className("android.widget.EditText");
+    /** Texto do botão de salvar. Guardado como texto porque é usado na rolagem e no toque. */
     private static final String TEXTO_SALVAR = "Salvar";
 
+    /** Espera o campo de nome aparecer, sinal de que a tela abriu. */
     public TelaNovaLista aguardarCarregamento() {
         esperarVisivel(CAMPO_NOME);
         return this;
