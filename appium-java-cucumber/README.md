@@ -125,9 +125,9 @@ Como as peças se encaixam:
   cadastro, edição, conclusão, busca/ordenação e validações (`Então`).
 - **`ContextoCenario`**: criado a cada cenário pelo PicoContainer e injetado nos passos. Guarda a
   tela atual e registra a massa criada, para a limpeza ao final.
-- **`Ganchos`**: abre uma única sessão Appium para toda a execução (`@BeforeAll`), volta para
-  "Minhas tarefas" antes de cada cenário (`@Before`) e, ao final do cenário (`@After`), exclui a
-  massa.
+- **`Ganchos`**: confere se o servidor Appium está no ar e abre uma única sessão para toda a
+  execução (`@BeforeAll`), volta para "Minhas tarefas" antes de cada cenário (`@Before`) e, ao
+  final do cenário (`@After`), exclui a massa.
 - **`RegistroEtapas`** (plugin do Cucumber): escreve cada cenário e passo no terminal e anexa, dentro
   de cada passo do Allure, o log da etapa e o screenshot; na falha, também a hierarquia da tela. Fica
   antes do plugin do Allure em `cucumber.plugin`, para os anexos entrarem no passo certo.
@@ -212,6 +212,10 @@ cd qa-mobile-automation-framework/appium-java-cucumber
 ```bash
 appium --address 127.0.0.1 --port 4723
 ```
+
+Antes de abrir a sessão, a execução consulta o `/status` do servidor. Se o Appium não estiver no
+ar, ela para logo no início com uma mensagem dizendo como iniciá-lo, em vez de marcar todos os
+cenários como ignorados.
 
 ### 3. Rodar todos os cenários
 
@@ -363,7 +367,9 @@ Exemplo ilustrativo de "Log da etapa" (os localizadores reais variam conforme a 
 - **Cenários independentes**: cada um prepara e limpa a própria massa e pode rodar sozinho.
 - **Page Object Model**: localizadores e ações ficam nas telas; os passos descrevem o comportamento.
 - **Esperas explícitas**: nenhuma sincronização com pausas fixas; o Appium aguarda o elemento ficar
-  visível, clicável ou desaparecer.
+  visível, clicável, desaparecer ou parar de se mover (fim de animações e rolagens).
+- **Toques confirmados**: em telas que podem ignorar o primeiro toque enquanto carregam (boas-vindas
+  e nova lista), o código confirma que a tela seguinte apareceu e toca de novo uma única vez.
 - **Datas do aparelho**: "hoje" e "ontem" são calculados pelo relógio do aparelho, não do computador.
 - **Localizadores estáveis**: preferência por `resource-id` e `testTag` do Compose; textos e XPath
   apenas onde o app não expõe identificadores.
@@ -400,7 +406,9 @@ Comportamentos da versão 15.14 do Tasks.org que influenciam a automação:
 | Problema | Causa provável | Como resolver |
 |---|---|---|
 | `Neither ANDROID_HOME nor ANDROID_SDK_ROOT environment variable was exported` | Variável não configurada no terminal do Appium | Configure o `ANDROID_HOME` e reinicie o terminal e o Appium |
-| `Connection refused` em `127.0.0.1:4723` | Servidor Appium não está rodando | Inicie com `appium --address 127.0.0.1 --port 4723` |
+| `O servidor Appium não está rodando em http://127.0.0.1:4723` | Servidor Appium não está rodando | Inicie com `appium --address 127.0.0.1 --port 4723` e rode de novo |
+| `O servidor Appium em ... respondeu HTTP 404 no /status` | `appium.url` sem o caminho base usado pelo servidor | Ajuste a `appium.url` (ex.: `http://127.0.0.1:4723/wd/hub` se o Appium foi iniciado com `--base-path /wd/hub`) |
+| `TimeoutException: Expected condition failed: waiting for ...` | Elemento não apareceu (ou não sumiu) no tempo de espera | Abra o passo que falhou no Allure: o "Log da etapa" mostra o localizador que estourou o tempo e o anexo de hierarquia mostra o que estava na tela |
 | `Could not find a connected Android device` | Aparelho desconectado ou sem autorização de depuração | Confira com `adb devices` e aceite a autorização no aparelho |
 | `Undefined step` / passo sem implementação | Frase da feature diferente da expressão do passo | Rode o dry-run e compare o texto; o Cucumber mostra a sugestão do passo |
 | Teste parado na tela de bloqueio | Tela bloqueou durante a execução | Desbloqueie e ative **Permanecer ativo** ou aumente o tempo de tela |
