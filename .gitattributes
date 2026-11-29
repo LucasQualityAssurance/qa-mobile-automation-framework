@@ -1,0 +1,2 @@
+# Scripts shell rodam no Linux do CI: sempre com quebra de linha LF
+*.sh text eol=lf

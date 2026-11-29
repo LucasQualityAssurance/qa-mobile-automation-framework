@@ -1,0 +1,210 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: 'OPCIONAL - filtro de tags do Cucumber, não é o nome da execução (ex.: @smoke or @ciclo-vida). Deixe vazio para rodar tudo.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# Uma nova execução no mesmo branch cancela a anterior que ainda estiver rodando.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# O CI usa um emulador criado na própria máquina do GitHub: nenhum dado de aparelho físico
+# (udid, modelo, versão) é usado aqui nem aparece nos relatórios publicados.
+env:
+  ANDROID_API: '34'
+  ANDROID_TARGET: google_apis
+  ANDROID_ARCH: x86_64
+  ANDROID_PERFIL: pixel_6
+  TASKS_VERSAO: '15.14.1'
+
+jobs:
+  testes:
+    name: ${{ matrix.modulo }} (emulador Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        modulo: [appium-java, appium-java-cucumber]
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Validar o filtro de tags
+        env:
+          TAGS: ${{ github.event.inputs.tags }}
+        run: |
+          if [ -n "$TAGS" ] && [[ "$TAGS" != *@* ]]; then
+            echo "::error title=Filtro de tags inválido::O campo 'tags' recebeu \"$TAGS\", mas ele espera tags do Cucumber começando com @ (ex.: @smoke or @ciclo-vida). Deixe vazio para rodar todos os cenários."
+            exit 1
+          fi
+
+      - name: Instalar o JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: '${{ matrix.modulo }}/pom.xml'
+
+      - name: Instalar o Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Instalar o Appium e o driver UiAutomator2
+        run: |
+          npm install -g appium
+          appium driver install uiautomator2
+          appium -v
+
+      - name: Baixar o Tasks.org ${{ env.TASKS_VERSAO }}
+        run: |
+          curl -fsSL -o tasks.apk \
+            "https://github.com/tasks/tasks/releases/download/${TASKS_VERSAO}/tasks-fdroid-${TASKS_VERSAO}.apk"
+          ls -lh tasks.apk
+
+      # Necessário para o emulador usar aceleração de hardware no runner Linux.
+      - name: Habilitar o KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # O emulador já inicializado fica em cache: as próximas execuções sobem bem mais rápido.
+      - name: Restaurar o emulador do cache
+        uses: actions/cache@v4
+        id: cache-avd
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.ANDROID_API }}-${{ env.ANDROID_TARGET }}-${{ env.ANDROID_ARCH }}-${{ env.ANDROID_PERFIL }}
+
+      - name: Criar o emulador e gerar o snapshot do cache
+        if: steps.cache-avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.ANDROID_API }}
+          target: ${{ env.ANDROID_TARGET }}
+          arch: ${{ env.ANDROID_ARCH }}
+          profile: ${{ env.ANDROID_PERFIL }}
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Snapshot do emulador gerado para o cache."
+
+      - name: Rodar os testes no emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MODULO: ${{ matrix.modulo }}
+          TAGS: ${{ github.event.inputs.tags }}
+        with:
+          api-level: ${{ env.ANDROID_API }}
+          target: ${{ env.ANDROID_TARGET }}
+          arch: ${{ env.ANDROID_ARCH }}
+          profile: ${{ env.ANDROID_PERFIL }}
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone America/Sao_Paulo
+          disable-animations: true
+          script: bash .github/scripts/rodar-testes.sh
+
+      - name: Gerar o relatório Allure
+        if: always()
+        working-directory: ${{ matrix.modulo }}
+        run: mvn -B allure:report
+
+      - name: Publicar o relatório Allure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report-${{ matrix.modulo }}
+          path: ${{ matrix.modulo }}/target/site/allure-maven-plugin
+          retention-days: 14
+
+      - name: Publicar o relatório HTML do Cucumber
+        if: always() && matrix.modulo == 'appium-java-cucumber'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cucumber-html-report
+          path: appium-java-cucumber/target/cucumber-reports/cucumber.html
+          retention-days: 14
+
+      - name: Publicar os logs da execução (Appium e testes)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.modulo }}
+          path: |
+            appium-${{ matrix.modulo }}.log
+            ${{ matrix.modulo }}/target/logs
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Publica os relatórios no GitHub Pages: só na main, mesmo quando algum teste falha.
+  pages:
+    name: Publicar relatórios no GitHub Pages
+    needs: testes
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Baixar os relatórios
+        uses: actions/download-artifact@v4
+        with:
+          path: relatorios
+          pattern: '*-report*'
+
+      - name: Montar o site
+        env:
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          mkdir -p site
+          cp .github/pages/index.html site/
+          if [ -d relatorios/allure-report-appium-java ]; then
+            cp -r relatorios/allure-report-appium-java site/appium-java
+          fi
+          if [ -d relatorios/allure-report-appium-java-cucumber ]; then
+            cp -r relatorios/allure-report-appium-java-cucumber site/appium-java-cucumber
+          fi
+          if [ -f relatorios/cucumber-html-report/cucumber.html ]; then
+            cp relatorios/cucumber-html-report/cucumber.html site/cucumber.html
+          fi
+          DATA=$(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M')
+          sed -i "s|{{DATA}}|$DATA|; s|{{RUN}}|$RUN_ID|; s|{{REPO}}|$REPO|g" site/index.html
+
+      - name: Configurar o GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Enviar o site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Publicar
+        id: deploy
+        uses: actions/deploy-pages@v4
