@@ -144,6 +144,9 @@ public final class GerenciadorDriver {
         Configuracao.obterOpcional("dispositivo.udid").ifPresent(opcoes::setUdid);
         Configuracao.obterOpcional("dispositivo.nome").ifPresent(opcoes::setDeviceName);
         Configuracao.obterOpcional("dispositivo.versao").ifPresent(opcoes::setPlatformVersion);
+        // Idioma e país são opcionais: o CI usa para deixar o emulador em português (Brasil).
+        Configuracao.obterOpcional("dispositivo.idioma").ifPresent(opcoes::setLanguage);
+        Configuracao.obterOpcional("dispositivo.pais").ifPresent(opcoes::setLocale);
         return opcoes;
     }
 }

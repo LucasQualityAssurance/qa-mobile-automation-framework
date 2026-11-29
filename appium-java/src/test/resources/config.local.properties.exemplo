@@ -17,3 +17,8 @@ dispositivo.nome=
 
 # Versão do Android (ex.: 14)
 dispositivo.versao=
+
+# Idioma e país do aparelho (ex.: pt e BR). Deixe vazio se o aparelho já está em
+# Português (Brasil); quando preenchidos, o Appium muda o idioma do aparelho.
+dispositivo.idioma=
+dispositivo.pais=
